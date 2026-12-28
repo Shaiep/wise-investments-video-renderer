@@ -19,7 +19,7 @@ if engine == 'bluetts':
 
 if engine == 'kokoro':
     say, sr = voices.kokoro()
-    render('kokoro-v2-en-full-episode', engine, 'en', job['en']['script'], say, sr, limit=320, gap=0.22, turn_gap=0.5)
+    render('kokoro-original-en-full-episode', engine, 'en', job['en']['script'], say, sr, **voices.KOKORO_RENDER)
 
 if engine == 'qwen3':
     import torch
