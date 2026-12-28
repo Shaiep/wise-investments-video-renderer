@@ -1,4 +1,4 @@
-import json, re, sys, time, urllib.request, urllib.error
+import json, os, re, sys, time, urllib.request, urllib.error
 from common import load_job, turns, publish, render
 import voices
 
@@ -53,7 +53,7 @@ def grounded(script, source):
     found = numbers(' '.join(t for _, t in turns(script)))
     return round(100 * len(found & numbers(source)) / len(found)) if found else None
 
-for lang in ('he', 'en'):
+for lang in os.environ.get('LANGS', 'he,en').split(','):
     started = time.time()
     data = job[lang]
     script = ''
