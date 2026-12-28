@@ -1,9 +1,8 @@
 import soundfile as sf
-from huggingface_hub import snapshot_download
-from blue_onnx import BlueTTS
+import voices
 
-snapshot_download('notmax123/BlueV3-onnx', allow_patterns=['onnx/*', 'voices/*', 'frontend/*'], local_dir='bluev3')
-text = 'שלום וברוכים הבאים לתוכנית. היום נעבור יחד על הדוחות הכספיים, נבין מה השתנה, ונדבר על מה שחשוב למשקיעים.'
-for name, voice in (('ref1', 'noa'), ('ref2', 'daniel')):
-    samples, sr = BlueTTS(onnx_dir='bluev3/onnx', style_json='bluev3/voices/' + voice + '.json').synthesize(text, lang='he')
-    sf.write(name + '.wav', samples, sr)
+texts = {'he': 'שלום וברוכים הבאים לתוכנית. היום נעבור יחד על הדוחות הכספיים, נבין מה השתנה, ונדבר על מה שחשוב למשקיעים.',
+         'en': 'Hello and welcome to the show. Today we will walk through the latest filing, look at what changed, and talk about what matters.'}
+for lang, (say, sr) in (('he', voices.bluetts()), ('en', voices.kokoro())):
+    for speaker in (1, 2):
+        sf.write('ref-' + lang + str(speaker) + '.wav', say(speaker, texts[lang], lang), sr)
