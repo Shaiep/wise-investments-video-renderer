@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [premium, bluetts, kokoro, qwen3, chatterbox]
+        engine: [premium, bluetts, kokoro, zonos3, qwen3, chatterbox]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,6 +40,8 @@ jobs:
       - run: pip install -q soundfile numpy faster-whisper huggingface_hub
       - if: matrix.engine == 'bluetts'
         run: pip install -q blue-onnx
+      - if: matrix.engine == 'zonos3'
+        run: pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch torchaudio safetensors zyphra-textnorm git+https://github.com/huggingface/transformers
       - if: matrix.engine == 'kokoro'
         run: pip install -q kokoro-onnx
       - if: matrix.engine == 'qwen3'
