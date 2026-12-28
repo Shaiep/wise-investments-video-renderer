@@ -78,7 +78,7 @@ def transcript_match(audio, reference, lang):
             prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (r != h))
     return max(0, round(100 * (1 - row[-1] / max(1, len(ref)))))
 
-def render(name, engine, lang, script, say, sr, limit=260, max_turns=None, gap=0.18, turn_gap=0.4, extra=None):
+def render(name, engine, lang, script, say, sr, limit=260, max_turns=None, gap=0.18, turn_gap=0.4, extra=None, master=None):
     started = time.time()
     used = turns(script)[:max_turns]
     parts = []
@@ -89,7 +89,7 @@ def render(name, engine, lang, script, say, sr, limit=260, max_turns=None, gap=0
         parts.append(np.zeros(int(sr * (turn_gap - gap)), dtype=np.float32))
     audio = np.concatenate(parts)
     sf.write('out/' + name + '.wav', audio, sr)
-    master = 'highpass=f=70,acompressor=threshold=-18dB:ratio=2.5:attack=15:release=200,loudnorm=I=-16:TP=-1.5:LRA=11'
+    master = master or 'highpass=f=70,acompressor=threshold=-18dB:ratio=2.5:attack=15:release=200,loudnorm=I=-16:TP=-1.5:LRA=11'
     mp3 = 'out/' + name + '.mp3'
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', 'out/' + name + '.wav', '-af', master, '-ar', '44100', '-b:a', '128k', mp3], check=True)
     seconds = len(audio) / sr
