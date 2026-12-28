@@ -13,8 +13,9 @@ if engine == 'premium':
 
 if engine == 'bluetts':
     say, sr = voices.bluetts()
-    for lang in ('he', 'en'):
-        render('bluetts-' + lang + '-full-episode', engine, lang, job[lang]['script'], say, sr)
+    render('bluetts-he-shira-michael-full-episode', engine, 'he', job['he']['script'], say, sr)
+    say, sr = voices.bluetts('noa', 'daniel')
+    render('bluetts-en-full-episode', engine, 'en', job['en']['script'], say, sr)
 
 if engine == 'kokoro':
     say, sr = voices.kokoro()
