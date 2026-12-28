@@ -37,11 +37,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -q soundfile numpy faster-whisper huggingface_hub
+      - run: pip install -q soundfile numpy faster-whisper 'av<15' huggingface_hub
       - if: matrix.engine == 'bluetts'
         run: pip install -q blue-onnx
       - if: matrix.engine == 'zonos3'
-        run: pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch torchaudio safetensors zyphra-textnorm git+https://github.com/huggingface/transformers
+        run: pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch torchaudio safetensors accelerate zyphra-textnorm git+https://github.com/huggingface/transformers
       - if: matrix.engine == 'kokoro'
         run: pip install -q kokoro-onnx
       - if: matrix.engine == 'qwen3'
@@ -72,7 +72,7 @@ jobs:
           python-version: "3.12"
       - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
-      - run: pip install -q soundfile numpy faster-whisper huggingface_hub blue-onnx kokoro-onnx
+      - run: pip install -q soundfile numpy faster-whisper 'av<15' huggingface_hub blue-onnx kokoro-onnx
       - run: |
           curl -fsSL https://ollama.com/install.sh | sh
           curl -s http://127.0.0.1:11434 || (nohup ollama serve > /tmp/ollama.log 2>&1 &)
