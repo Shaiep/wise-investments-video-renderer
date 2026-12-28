@@ -97,6 +97,10 @@ def render(name, engine, lang, script, say, sr, limit=260, max_turns=None, gap=0
     data.update(extra or {})
     publish(mp3)
     metrics(name, data)
-    data['transcript_match'] = transcript_match(mp3, ' '.join(t for _, t in used), lang)
-    metrics(name, data)
+    try:
+        data['transcript_match'] = transcript_match(mp3, ' '.join(t for _, t in used), lang)
+        metrics(name, data)
+    except Exception as error:
+        # The audio is already stored. A failed check must not stop the other samples.
+        print('transcript check failed:', type(error).__name__, flush=True)
     print(name, 'done', flush=True)
