@@ -1,0 +1,10 @@
+name: zero-cost-arm-selftest
+on:
+  workflow_dispatch:
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash zero-cost/oracle-setup.sh
