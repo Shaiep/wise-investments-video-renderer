@@ -68,7 +68,8 @@ def transcript_match(audio, reference, lang):
     # Intelligibility check: transcribe the audio back and compare with the script.
     from faster_whisper import WhisperModel
     model = WhisperModel('ivrit-ai/whisper-large-v3-turbo-ct2' if lang == 'he' else 'large-v3-turbo', device='cpu', compute_type='int8')
-    segments, _ = model.transcribe(audio, language=lang, beam_size=1, vad_filter=True)
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', audio, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], check=True, capture_output=True).stdout
+    segments, _ = model.transcribe(np.frombuffer(raw, dtype=np.float32), language=lang, beam_size=1, vad_filter=True)
     ref, hyp = words_of(reference), words_of(' '.join(s.text for s in segments))
     row = list(range(len(hyp) + 1))
     for i, r in enumerate(ref, 1):
