@@ -61,7 +61,7 @@ if engine == 'bluetts':
                   2: BlueTTS(onnx_dir='bluev3/onnx', style_json='bluev3/voices/' + b + '.json')}
         rate = {}
         def say(speaker, text, lang):
-            samples, sr = voices[speaker].synthesize(text, lang=lang, seed=1234 + speaker)
+            samples, sr = voices[speaker].synthesize(text, lang=lang)
             rate['sr'] = sr
             return samples
         say(1, 'בדיקה.', 'he')
