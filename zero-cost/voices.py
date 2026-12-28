@@ -12,8 +12,12 @@ def bluetts(a='shira', b='michael'):
     say(1, 'בדיקה.', 'he')
     return say, state['sr']
 
+MASTER_PLAIN = 'loudnorm=I=-16:TP=-1.5:LRA=11'
+
+# Settings of the first full English Kokoro episode (commit 4abac96). Do not change without approval.
+KOKORO_RENDER = {'limit': 300, 'gap': 0.18, 'turn_gap': 0.43, 'master': MASTER_PLAIN}
+
 def kokoro():
-    # Blended voices and a slightly slower pace than the first Kokoro sample.
     import os, urllib.request
     from kokoro_onnx import Kokoro
     base = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/'
@@ -21,8 +25,7 @@ def kokoro():
         if not os.path.exists(f):
             urllib.request.urlretrieve(base + f, f)
     model = Kokoro('kokoro-v1.0.onnx', 'voices-v1.0.bin')
-    style = model.get_voice_style
-    voice = {1: style('af_heart') * 0.65 + style('af_bella') * 0.35, 2: style('am_michael') * 0.6 + style('am_fenrir') * 0.4}
+    voice = {1: 'af_heart', 2: 'am_michael'}  # 1 = Shira, 2 = Michael
     def say(speaker, text, lang):
-        return model.create(text, voice=voice[speaker], speed=0.97, lang='en-us')[0]
+        return model.create(text, voice=voice[speaker], speed=1.0, lang='en-us')[0]
     return say, 24000
