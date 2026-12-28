@@ -1,86 +1,36 @@
-import json, os, re, sys, time, subprocess
-import numpy as np
-import soundfile as sf
-from common import load_job, turns
+import sys, re, urllib.request
+from common import load_job, render, metrics, transcript_match, turns
+import voices
 
 engine = sys.argv[1]
 job = load_job()
-dictionary = json.load(open('zero-cost/pronunciation.json', encoding='utf-8'))
-os.makedirs('out', exist_ok=True)
 
-def pronounce(text, lang):
-    for word, spoken in dictionary.get(lang, {}).items():
-        text = re.sub(r'(?<![A-Za-z])' + re.escape(word) + r'(?![A-Za-z])', lambda m: spoken, text)
-    if lang != 'he':
-        return re.sub(r'</?en>', '', text)
-    # Latin names inside Hebrew are read with English pronunciation.
-    parts = re.split(r'(<en>.*?</en>)', text)
-    for i in range(0, len(parts), 2):
-        parts[i] = re.sub(r"[A-Za-z][A-Za-z0-9&.'\-]*(?:\s+[A-Za-z][A-Za-z0-9&.'\-]*)*", lambda m: '<en>' + m.group(0) + '</en>', parts[i])
-    return ''.join(parts)
-
-def sentences(text, limit):
-    out, cur = [], ''
-    for s in re.split(r'(?<=[.!?…])\s+', text):
-        if cur and len(cur) + len(s) > limit:
-            out.append(cur)
-            cur = s
-        else:
-            cur = (cur + ' ' + s).strip()
-    return out + ([cur] if cur else [])
-
-def save(name, lang, parts, sr, words, started):
-    audio = np.concatenate(parts)
-    wav = 'out/' + name + '.wav'
-    sf.write(wav, audio, sr)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '44100', '-b:a', '128k', 'out/' + name + '.mp3'], check=True)
-    os.remove(wav)
-    seconds = len(audio) / sr
-    with open('out/metrics-' + name + '.json', 'w') as f:
-        json.dump({'name': name, 'engine': engine, 'language': lang, 'seconds': round(seconds), 'words': words,
-                   'words_per_minute': round(words / seconds * 60), 'generation_seconds': round(time.time() - started)}, f)
-
-def render(name, lang, script, say, sr, limit, max_turns=None):
-    started = time.time()
-    parts, words = [], 0
-    for speaker, text in turns(script)[:max_turns]:
-        words += len(text.split())
-        for piece in sentences(text, limit):
-            parts.append(np.asarray(say(speaker, pronounce(piece, lang), lang), dtype=np.float32).squeeze())
-            parts.append(np.zeros(int(sr * 0.18), dtype=np.float32))
-        parts.append(np.zeros(int(sr * 0.25), dtype=np.float32))
-    save(name, lang, parts, sr, words, started)
-    print(name, 'done')
+if engine == 'premium':
+    for lang in ('he', 'en'):
+        urllib.request.urlretrieve(job[lang]['premium_audio'], 'premium.mp3')
+        script = ' '.join(t for _, t in turns(job[lang]['script']))
+        metrics('premium-' + lang, {'engine': 'premium', 'language': lang, 'transcript_match': transcript_match('premium.mp3', script, lang)})
 
 if engine == 'bluetts':
-    from huggingface_hub import snapshot_download
-    from blue_onnx import BlueTTS
-    snapshot_download('notmax123/BlueV3-onnx', allow_patterns=['onnx/*', 'voices/*', 'frontend/*'], local_dir='bluev3')
-    def pair(a, b):
-        voices = {1: BlueTTS(onnx_dir='bluev3/onnx', style_json='bluev3/voices/' + a + '.json'),
-                  2: BlueTTS(onnx_dir='bluev3/onnx', style_json='bluev3/voices/' + b + '.json')}
-        rate = {}
-        def say(speaker, text, lang):
-            samples, sr = voices[speaker].synthesize(text, lang=lang)
-            rate['sr'] = sr
-            return samples
-        say(1, 'בדיקה.', 'he')
-        return say, rate['sr']
-    say, sr = pair('noa', 'daniel')
+    say, sr = voices.bluetts()
     for lang in ('he', 'en'):
-        render('bluetts-' + lang + '-full-episode', lang, job[lang]['script'], say, sr, 260)
-    for a, b in (('shira', 'david'), ('maya', 'jonathan'), ('yael', 'michael')):
-        say, sr = pair(a, b)
-        for lang in ('he', 'en'):
-            render('bluetts-' + lang + '-voices-' + a + '-' + b, lang, job[lang]['script'], say, sr, 260, 4)
+        render('bluetts-' + lang + '-full-episode', engine, lang, job[lang]['script'], say, sr)
 
 if engine == 'kokoro':
-    from kokoro_onnx import Kokoro
-    model = Kokoro('kokoro-v1.0.onnx', 'voices-v1.0.bin')
-    voice = {1: 'af_heart', 2: 'am_michael'}
+    say, sr = voices.kokoro()
+    render('kokoro-v2-en-full-episode', engine, 'en', job['en']['script'], say, sr, limit=320, gap=0.22, turn_gap=0.5)
+
+if engine == 'qwen3':
+    import torch
+    from qwen_tts import Qwen3TTSModel
+    model = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice', device_map='cpu', dtype=torch.float32)
+    speaker_name = {1: 'Serena', 2: 'Ryan'}
+    style = 'Warm, natural American financial podcast host talking to a co-host. Conversational, confident, clear emphasis on key figures, unhurried.'
+    state = {'sr': 24000}
     def say(speaker, text, lang):
-        return model.create(text, voice=voice[speaker], speed=1.0, lang='en-us')[0]
-    render('kokoro-en-full-episode', 'en', job['en']['script'], say, 24000, 300)
+        wavs, state['sr'] = model.generate_custom_voice(text=text, language='English', speaker=speaker_name[speaker], instruct=style)
+        return wavs[0]
+    render('qwen3-en-excerpt', engine, 'en', job['en']['script'], say, 24000, limit=280, max_turns=8)
 
 if engine == 'chatterbox':
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
@@ -91,7 +41,6 @@ if engine == 'chatterbox':
         text = re.sub(r'</?en>', '', text)
         if lang == 'he':
             text = dicta.add_diacritics(text)
-        ref = 'ref' + str(speaker) + '.wav'
-        return model.generate(text, language_id=lang, audio_prompt_path=ref).numpy()
+        return model.generate(text, language_id=lang, audio_prompt_path='ref-' + lang + str(speaker) + '.wav', exaggeration=0.55, cfg_weight=0.4).numpy()
     for lang in ('he', 'en'):
-        render('chatterbox-' + lang + '-excerpt', lang, job[lang]['script'], say, model.sr, 180, 4)
+        render('chatterbox-' + lang + '-excerpt', engine, lang, job[lang]['script'], say, model.sr, limit=180, max_turns=8)
