@@ -1,6 +1,7 @@
 from huggingface_hub import snapshot_download
 
-def bluetts(a='noa', b='daniel'):
+def bluetts(a='shira', b='michael'):
+    # Preferred Hebrew voices: the same pair in every episode.
     from blue_onnx import BlueTTS
     snapshot_download('notmax123/BlueV3-onnx', allow_patterns=['onnx/*', 'voices/*', 'frontend/*'], local_dir='bluev3')
     models = {n: BlueTTS(onnx_dir='bluev3/onnx', style_json='bluev3/voices/' + v + '.json') for n, v in ((1, a), (2, b))}
