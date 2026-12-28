@@ -59,8 +59,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: dictalm-24b
-            model: hf.co/unsloth/DictaLM-3.0-24B-Thinking-GGUF:Q3_K_M
+          - label: dictalm-12b
+            model: hf.co/dicta-il/DictaLM-3.0-Nemotron-12B-Instruct-GGUF:Q4_K_M
           - label: gemma4-12b
             model: gemma4:12b
           - label: qwen3.5-9b
