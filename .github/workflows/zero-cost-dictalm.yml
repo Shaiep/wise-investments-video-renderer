@@ -1,0 +1,30 @@
+name: zero-cost-dictalm
+on:
+  workflow_dispatch:
+    inputs:
+      trial:
+        required: true
+      job:
+        required: true
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  TRIAL: ${{ inputs.trial }}
+  PYTHONPATH: zero-cost
+  LANGS: he
+jobs:
+  write:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng python3-venv
+      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q soundfile numpy faster-whisper huggingface_hub blue-onnx kokoro-onnx
+      - run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          curl -s http://127.0.0.1:11434 || (nohup ollama serve > /tmp/ollama.log 2>&1 &)
+          sleep 8
+          ollama pull hf.co/dicta-il/DictaLM-3.0-Nemotron-12B-Instruct-GGUF:Q4_K_M
+      - run: gh release create "zc-trial-$TRIAL" --repo "$GITHUB_REPOSITORY" --prerelease --title "Trial $TRIAL" --notes "Encrypted files"
+      - run: /tmp/v/bin/python zero-cost/llm.py "hf.co/dicta-il/DictaLM-3.0-Nemotron-12B-Instruct-GGUF:Q4_K_M" dictalm-12b
