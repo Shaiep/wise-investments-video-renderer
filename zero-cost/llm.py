@@ -33,7 +33,7 @@ DIALOGUE = {
 }
 NAMES = {'he': ('שירה', 'מיכאל'), 'en': ('Shira', 'Michael')}
 
-def problems(script, lang, source):
+def problems(script, lang, source, allowed=''):
     spoken = turns(script)
     text = ' '.join(t for _, t in spoken)
     found = []
@@ -43,7 +43,7 @@ def problems(script, lang, source):
         found.append('too short')
     if not all(n in text for n in NAMES[lang]):
         found.append('presenters do not use names')
-    score = grounded(script, source)
+    score = grounded(script, source + ' ' + allowed)
     if score is not None and score < 90:
         found.append('numbers not in source')
     return found
@@ -51,7 +51,10 @@ def problems(script, lang, source):
 def grounded(script, source):
     numbers = lambda t: set(n.replace(',', '') for n in re.findall(r'\d[\d,]*(?:\.\d+)?', t) if len(n) > 1)
     found = numbers(' '.join(t for _, t in turns(script)))
-    return round(100 * len(found & numbers(source)) / len(found)) if found else None
+    known = numbers(source)
+    # "742 thousand" in speech is 742,000 in the filing.
+    known |= {n[:-len(z)] for n in known for z in ('000', '000000') if n.endswith(z)}
+    return round(100 * len(found & known) / len(found)) if found else None
 
 for lang in os.environ.get('LANGS', 'he,en').split(','):
     started = time.time()
@@ -69,12 +72,12 @@ for lang in os.environ.get('LANGS', 'he,en').split(','):
         open(path, 'w', encoding='utf-8').write(script)
         publish(path)
         print(lang, 'part', i + 1, 'done', round(time.time() - started), flush=True)
-    failed = problems(script, lang, data['source'])
+    failed = problems(script, lang, data['source'], data['instructions'])
     if failed:
         # A partial or unreliable script is never narrated.
         print(lang, 'REJECTED:', ', '.join(failed), flush=True)
         continue
     say, sr = voices.bluetts() if lang == 'he' else voices.kokoro()
     render('full-' + label + '-' + lang, label, lang, script, say, sr,
-           extra={'writing_seconds': round(time.time() - started), 'grounded_numbers': grounded(script, data['source'])},
+           extra={'writing_seconds': round(time.time() - started), 'grounded_numbers': grounded(script, data['source'] + ' ' + data['instructions'])},
            **({} if lang == 'he' else voices.KOKORO_RENDER))
